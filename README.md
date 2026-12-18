@@ -1,49 +1,109 @@
 # HisobX
 
-Kichik va o'rta magazinlar uchun ko'p foydalanuvchili (multi-tenant SaaS) boshqaruv tizimi:
-mahsulotlar, ombor, savdo, nasiya, mijoz qarzi, kassa, xarajatlar, hisobotlar va
-qurilma sessiyalari yagona joyda boshqariladi.
+**A retail operations platform for small and medium-sized stores.**
 
-## Tuzilma
+HisobX brings core store workflows into one system: products, inventory, sales, customer debts, cash operations, expenses, reporting, and device sessions.
 
+> **Project status:** Active development. The repository includes a NestJS backend and a React-based PWA client. Some client flows can use Mock Service Worker (MSW) for API routes that are still under development; mock responses should not be treated as completed backend functionality.
+
+## Product areas
+
+- **Store and user management:** store context, employee accounts, roles, and device sessions.
+- **Authentication:** JWT-based sessions, OTP-related workflows, and protected API routes.
+- **Catalog:** product categories and product management.
+- **Inventory:** stock movements and inventory balances.
+- **Sales:** sales records and sale items.
+- **Customer accounts:** customer records, debts, and debt payments.
+- **Cash and expenses:** cash transactions, expense categories, and expense records.
+- **Reporting:** operational and financial reports.
+- **Notifications:** in-app and Telegram notification modules.
+
+## Architecture
+
+The frontend and backend are separate applications. Their integration contract is an OpenAPI specification generated from the backend's Swagger documentation.
+
+| Path | Responsibility | Main technologies |
+| --- | --- | --- |
+| `server/` | REST API and business logic | NestJS, TypeScript, Prisma, PostgreSQL, Redis |
+| `client/` | Store-facing PWA | React, TypeScript, Vite |
+| `docs/swagger.json` | OpenAPI contract snapshot | OpenAPI / Swagger |
+
+### Request flow
+
+```mermaid
+flowchart LR
+    User[Store user] --> Client[React PWA]
+    Client -->|HTTP API / OpenAPI contract| API[NestJS API]
+    API --> DB[(PostgreSQL)]
+    API --> Cache[(Redis)]
 ```
-HisobX/
-├── client/     # Frontend (keyingi bosqichda qo'shiladi)
-├── server/     # Backend — NestJS + Prisma + PostgreSQL + Redis
-├── docs/       # Umumiy hujjatlar (API kontrakti, swagger.json)
-└── README.md
+
+## Technology stack
+
+**Backend**
+- Node.js and TypeScript
+- NestJS 11
+- PostgreSQL and Prisma
+- Redis
+- Swagger / OpenAPI
+- JWT, Passport, validation pipes, and role guards
+
+**Frontend**
+- React 19, TypeScript, and Vite
+- TanStack Query
+- React Router
+- React Hook Form and Zod
+- Tailwind CSS and Radix UI
+- i18next
+- Vitest and Playwright
+
+## API
+
+The backend applies the global API prefix:
+
+```text
+/api/v1
 ```
 
-`client/` va `server/` bir-biriga to'g'ridan-to'g'ri bog'lanmaydi — yagona aloqa nuqtasi
-Swagger orqali e'lon qilingan API kontrakti.
+When the backend is running, Swagger UI is available at:
 
-## Backend'ni ishga tushirish
+```text
+http://localhost:3000/api/v1/docs
+```
 
-Talablar: Node.js 20+, pnpm, ishlayotgan PostgreSQL va Redis.
+The OpenAPI JSON endpoint is:
+
+```text
+http://localhost:3000/api/v1/docs-json
+```
+
+## Local development
+
+### Requirements
+
+- Node.js 20 or later
+- pnpm
+- PostgreSQL
+- Redis
+
+### Run the backend
 
 ```bash
 cd server
-cp .env.example .env     # qiymatlarni o'z muhitingizga moslang
+cp .env.example .env
 pnpm install
+```
+
+Configure the database, Redis, authentication, and other required environment variables in `server/.env`, then run:
+
+```bash
 pnpm prisma migrate deploy
 pnpm start:dev
 ```
 
-Server `http://localhost:3000` da ko'tariladi:
+### Run the frontend
 
-- API prefiksi — `/api/v1`
-- Swagger UI — `http://localhost:3000/api/v1/docs`
-- Swagger JSON — `http://localhost:3000/api/v1/docs-json`
-- Yuklangan fayllar — `http://localhost:3000/api/v1/uploads/<fayl>`
-
-Batafsil texnik topshiriq: [server/TZ.md](server/TZ.md).
-
-## Frontend
-
-Frontend — React 19 + TypeScript + Vite asosidagi PWA. Asosan telefonda ishlatiladi va
-telefonga o'rnatiladi. Backend bilan faqat Swagger kontrakti orqali bog'lanadi.
-
-### Ishga tushirish
+In a separate terminal:
 
 ```bash
 cd client
@@ -52,55 +112,51 @@ pnpm install
 pnpm dev
 ```
 
-Dev server `http://localhost:5173` da ochiladi. `/api` so'rovlari `VITE_PROXY_TARGET`
-(standart `http://localhost:3010`) ga proxy qilinadi — backend ham ishlab turishi kerak.
+Configure `VITE_API_URL` and `VITE_PROXY_TARGET` in `client/.env` so the client points to the backend running in your environment.
 
-### Muhit o'zgaruvchilari (`client/.env`)
+### API client generation
 
-| Kalit | Ma'nosi |
-|---|---|
-| `VITE_API_URL` | API bazaviy manzili, standart `/api/v1` |
-| `VITE_PROXY_TARGET` | Dev proxy backend manzili, standart `http://localhost:3010` |
-| `VITE_APP_NAME` | Ilova nomi |
-| `VITE_USE_MOCKS` | `true` bo'lsa, backend'da hali yo'q endpoint'lar MSW mock'idan olinadi |
-| `VITE_TELEGRAM_BOT_URL` | Telegram bot manzili |
-
-### Skriptlar
-
-| Buyruq | Vazifasi |
-|---|---|
-| `pnpm dev` | Dev server (lokal tarmoqqa ham ochiq) |
-| `pnpm build` | Production build |
-| `pnpm preview` | Build natijasini ko'rish |
-| `pnpm typecheck` | TypeScript tekshiruvi |
-| `pnpm lint` | ESLint |
-| `pnpm test` | Vitest |
-| `pnpm e2e` | Playwright (10-bosqichda to'ldiriladi) |
-| `pnpm api:fetch` | Backend'dan Swagger'ni `docs/swagger.json` ga yuklaydi |
-| `pnpm api:generate` | Swagger'dan tip va query hooklarini generatsiya qiladi |
-
-### Swagger'dan tiplarni yangilash
-
-Backend endpointi o'zgarsa:
+When backend endpoints change, refresh the OpenAPI snapshot and regenerate the frontend API client:
 
 ```bash
-cd ../server && pnpm start:dev     # backend ishlab tursin
-cd ../client
-pnpm api:fetch      # docs/swagger.json yangilanadi
-pnpm api:generate   # src/lib/api/generated qayta yaratiladi
+cd server
+pnpm start:dev
 ```
 
-Generatsiya natijasi qo'lda tahrirlanmaydi.
+In another terminal:
 
-### Mock rejimi
+```bash
+cd client
+pnpm api:fetch
+pnpm api:generate
+```
 
-Backend'da hali mavjud bo'lmagan endpoint'lar (dashboard, Telegram ulanish holati,
-eslatmalar jadvali) MSW orqali mock qilinadi. `client/.env` da `VITE_USE_MOCKS=true`
-bo'lsa faqat o'sha yo'llar mock'dan olinadi, qolgan hamma so'rov haqiqiy backend'ga ketadi.
+Generated API files should not be edited manually.
 
-### Telefonda sinash
+## Quality checks
 
-`pnpm dev` lokal tarmoqqa ochiq (`host: true`). Terminalda ko'rsatilgan
-`http://192.168.x.x:5173` manzilini telefon brauzerida oching (telefon va kompyuter
-bitta Wi-Fi da bo'lsin). Kamera (barcode skanerlash) faqat HTTPS yoki `localhost` da
-ishlaydi — lokal IP orqali kamera ishlamaydi.
+Run the available checks from the corresponding application directory:
+
+| Command | Purpose |
+| --- | --- |
+| `pnpm build` | Production build |
+| `pnpm typecheck` | TypeScript checks |
+| `pnpm lint` | ESLint |
+| `pnpm test` | Unit tests |
+| `pnpm e2e` | Playwright end-to-end tests |
+
+## Development notes
+
+- The API is organized by business domains rather than placing all logic in a single module.
+- The client consumes the backend through the generated OpenAPI contract.
+- MSW can provide mock responses for selected routes while their backend implementation is in progress.
+- Environment files should contain local values only. Never commit real credentials, tokens, or production secrets.
+
+## Links
+
+- [Repository](https://github.com/parviz003/HisobX)
+- [Backend technical specification](./server/TZ.md)
+
+---
+
+Maintained by [Parviz Xolikov](https://github.com/parviz003).
